@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maia Chess Duo — Interactive Human-Like Chess Trainer</title>
+  <script>try{if(localStorage.getItem('maiachessduo.theme')==='dark')document.documentElement.classList.add('theme-dark');}catch(e){}</script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chess.js for complete legal chess rule validation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <!-- Google Fonts: Nunito & JetBrains Mono for tactile Duolingo-style UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --duo-green: #58cc02;
+      --duo-green-dark: #46a302;
+      --duo-blue: #1cb0f6;
+      --duo-blue-dark: #1899d6;
+      --duo-gold: #ffc800;
+      --duo-gold-dark: #e5a500;
+      --duo-red: #ff4b4b;
+      --duo-red-dark: #d33131;
+      --duo-purple: #ce82ff;
+      --duo-purple-dark: #a55eea;
+      --board-light: #f0f4f8;
+      --board-dark: #7fa650;
+      --board-highlight: rgba(255, 214, 0, 0.55);
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: #f7f9fc;
+      color: #3c3c3c;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Tactile 3D Duolingo-style Chunky Buttons */
+    .btn-duo {
+      transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease, box-shadow 0.1s ease;
+      position: relative;
+      top: 0;
+    }
+    .btn-duo:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: none !important;
+    }
+    .btn-duo:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .btn-green {
+      background-color: var(--duo-green);
+      box-shadow: 0 5px 0 var(--duo-green-dark);
+      color: white;
+    }
+    .btn-green:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+
+    .btn-blue {
+      background-color: var(--duo-blue);
+      box-shadow: 0 5px 0 var(--duo-blue-dark);
+      color: white;
+    }
+    .btn-blue:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+
+    .btn-white {
+      background-color: #ffffff;
+      border: 2px solid #e5e7eb;
+      box-shadow: 0 4px 0 #e5e7eb;
+      color: #4b5563;
+    }
+    .btn-white:hover:not(:disabled) {
+      background-color: #f9fafb;
+    }
+
+    .btn-purple {
+      background-color: var(--duo-purple);
+      box-shadow: 0 5px 0 var(--duo-purple-dark);
+      color: white;
+    }
+    .btn-purple:hover:not(:disabled) { filter: brightness(1.05); }
+
+    .btn-red {
+      background-color: var(--duo-red);
+      box-shadow: 0 5px 0 var(--duo-red-dark);
+      color: white;
+    }
+
+    .btn-gold {
+      background-color: var(--duo-gold);
+      box-shadow: 0 5px 0 var(--duo-gold-dark);
+      color: #4a3500;
+    }
+
+    /* ---------- Dark theme (html.theme-dark, persisted locally) ---------- */
+    html.theme-dark body { background-color: #0b1220; color: #e2e8f0; }
+    html.theme-dark .bg-white { background-color: #1e293b !important; color: #e2e8f0; }
+    html.theme-dark .bg-gray-50 { background-color: #0f172a !important; }
+    html.theme-dark .bg-gray-100 { background-color: #16213a !important; }
+    html.theme-dark .text-gray-800, html.theme-dark .text-gray-700 { color: #e2e8f0 !important; }
+    html.theme-dark .text-gray-600, html.theme-dark .text-gray-500 { color: #a8b6c8 !important; }
+    html.theme-dark .text-gray-400 { color: #7d8ea3 !important; }
+    html.theme-dark .border-gray-200, html.theme-dark .border-gray-100 { border-color: #334155 !important; }
+    html.theme-dark .btn-white { background-color: #334155; border-color: #475569; box-shadow: 0 4px 0 #0f172a; color: #e2e8f0; }
+    html.theme-dark #coach-message { color: #e2e8f0; }
+    html.theme-dark header { background-color: #1e293b !important; border-color: #334155 !important; }
+    html.theme-dark .shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+
+    /* Juicy Spring Animations */
+    @keyframes springPop {
+      0% { transform: scale(0.75); opacity: 0; }
+      60% { transform: scale(1.08); opacity: 1; }
+      80% { transform: scale(0.96); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-spring {
+      animation: springPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes mascotBob {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-5px) rotate(1.5deg); }
+    }
+    .mascot-idle {
+      animation: mascotBob 2.6s ease-in-out infinite;
+    }
+
+    @keyframes mascotHappy {
+      0%, 100% { transform: translateY(0) scale(1); }
+      30% { transform: translateY(-14px) scale(1.08) rotate(-4deg); }
+      60% { transform: translateY(-6px) scale(1.04) rotate(4deg); }
+    }
+    .mascot-happy {
+      animation: mascotHappy 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes mascotThink {
+      0%, 100% { transform: rotate(-6deg) translateY(0); }
+      50% { transform: rotate(-10deg) translateY(-3px); }
+    }
+    .mascot-thinking {
+      animation: mascotThink 0.9s ease-in-out infinite;
+    }
+
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-9px) rotate(-1.5deg); }
+      40% { transform: translateX(9px) rotate(1.5deg); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shakeWrong 0.42s ease-in-out;
+    }
+
+    @keyframes heartBeat {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.3); }
+      50% { transform: scale(0.95); }
+      75% { transform: scale(1.18); }
+    }
+    .heart-pulse {
+      animation: heartBeat 0.5s ease-out;
+    }
+
+    /* Chessboard & Smooth Piece Layer */
+    .board-container {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 470px;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 0 #d1d5db, 0 18px 32px rgba(0, 0, 0, 0.12);
+      border: 4px solid #e5e7eb;
+      position: relative;
+      background: #fff;
+    }
+
+    .square-light {
+      background-color: #f3f6fa;
+    }
+    .square-dark {
+      background-color: #77a854;
+    }
+    .square-selected {
+      background-color: #ffe066 !important;
+    }
+    .square-last-move-light {
+      background-color: #f7ec8b !important;
+    }
+    .square-last-move-dark {
+      background-color: #bacb4c !important;
+    }
+    .square-hint-from {
+      box-shadow: inset 0 0 0 4px #1cb0f6;
+    }
+    .square-hint-to {
+      box-shadow: inset 0 0 0 4px #58cc02;
+    }
+
+    /* Smooth animated chess pieces */
+    .chess-piece {
+      position: absolute;
+      width: 12.5%;
+      height: 12.5%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      z-index: 20;
+      filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25));
+    }
+
+    .chess-piece svg {
+      width: 82%;
+      height: 82%;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .square-check { animation: checkPulse 0.9s ease-in-out infinite; }
+    @keyframes checkPulse { 0%,100% { box-shadow: inset 0 0 0 4px rgba(255,75,75,.9);} 50% { box-shadow: inset 0 0 0 10px rgba(255,75,75,.35), inset 0 0 24px rgba(255,75,75,.8);} }
+    .xp-float { position:absolute; z-index:30; pointer-events:none; font-weight:900; color:#b45309;
+      text-shadow:0 1px 0 #fff; animation: xpFloat 1.4s ease-out forwards; }
+    @keyframes xpFloat { 0%{opacity:0; transform:translateY(6px) scale(.7);} 20%{opacity:1;} 100%{opacity:0; transform:translateY(-42px) scale(1.15);} }
+    .drag-over { outline: 4px solid #1cb0f6; outline-offset: -4px; }
+    .chess-piece.selected svg {
+      transform: scale(1.14) translateY(-4px);
+    }
+
+    /* Legal move indicator dot */
+    .legal-dot {
+      width: 30%;
+      height: 30%;
+      border-radius: 9999px;
+      background-color: rgba(28, 176, 246, 0.55);
+      transition: transform 0.15s ease;
+    }
+    .square-cell:hover .legal-dot {
+      transform: scale(1.25);
+      background-color: rgba(28, 176, 246, 0.8);
+    }
+
+    /* Legal capture ring */
+    .legal-capture {
+      width: 84%;
+      height: 84%;
+      border-radius: 9999px;
+      border: 5px solid rgba(255, 75, 75, 0.65);
+    }
+
+    /* Speech bubble pointer */
+    .speech-bubble {
+      position: relative;
+      background: #ffffff;
+      border: 2.5px solid #e5e7eb;
+      border-radius: 20px;
+      box-shadow: 0 4px 0 #e5e7eb;
+    }
+    @media (min-width: 640px) {
+      .speech-bubble::before {
+        content: '';
+        position: absolute;
+        left: -12px;
+        top: 26px;
+        width: 18px;
+        height: 18px;
+        background: #ffffff;
+        border-left: 2.5px solid #e5e7eb;
+        border-bottom: 2.5px solid #e5e7eb;
+        transform: rotate(45deg);
+      }
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- TOP GAMIFIED HUD HEADER -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b-2 border-gray-200 px-3 sm:px-6 py-2.5">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+      
+      <!-- Brand / Lesson Path Toggle -->
+      <div class="flex items-center gap-2.5">
+        <button id="toggle-path-btn" class="btn-duo btn-white px-3 py-2 rounded-2xl flex items-center gap-2 font-extrabold text-sm text-gray-700" title="Toggle Lesson Map">
+          <span class="text-lg">🗺️</span>
+          <span class="hidden md:inline">Skill Path</span>
+        </button>
+        <div class="hidden sm:flex items-center gap-1.5">
+          <span class="font-black text-lg tracking-tight text-[#58cc02]">MAIA<span class="text-[#1cb0f6]">CHESS</span></span>
+          <span class="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200">5M Net</span>
+        </div>
+      </div>
+
+      <!-- XP Progress Bar (Center) -->
+      <div class="flex-1 max-w-md flex items-center gap-2.5">
+        <div class="flex-1 h-4 bg-gray-200 rounded-full overflow-hidden p-0.5 shadow-inner relative">
+          <div id="xp-bar-fill" class="h-full bg-gradient-to-r from-[#58cc02] to-[#7ae619] rounded-full transition-all duration-500 ease-out relative" style="width: 20%;">
+            <div class="absolute top-0.5 left-2 right-2 h-1 bg-white/40 rounded-full"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 font-black text-xs sm:text-sm text-[#46a302] whitespace-nowrap">
+          <span>⚡</span>
+          <span id="xp-display">20 / 100 XP</span>
+        </div>
+      </div>
+
+      <!-- Streak, Hearts & Sound Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Streak Badge -->
+        <div class="flex items-center gap-1 bg-amber-50 border-2 border-amber-200 px-2.5 py-1 rounded-2xl font-black text-amber-600 text-sm" title="Daily Puzzle Streak">
+          <span class="text-base">🔥</span>
+          <span id="streak-count">4</span>
+        </div>
+
+        <!-- Hearts / Lives -->
+        <div id="hearts-container" class="flex items-center gap-1 bg-rose-50 border-2 border-rose-200 px-2.5 py-1 rounded-2xl font-black text-rose-500 text-sm" title="Lives Remaining">
+          <span id="heart-icon" class="text-base inline-block">❤️</span>
+          <span id="hearts-count">5</span>
+        </div>
+
+        <!-- Sound Mute/Unmute -->
+        <button id="sound-toggle-btn" class="btn-duo btn-white p-2 rounded-2xl text-base" title="Toggle Sound Effects">
+          🔊
+        </button>
+        <!-- Dark/Light Theme -->
+        <button id="theme-toggle-btn" class="btn-duo btn-white p-2 rounded-2xl text-base" title="Toggle Dark Theme">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    
+    <!-- LEFT COLUMN: LESSON PROGRESSION PATH & MAIA-3 ELO CONTROLS -->
+    <aside id="left-sidebar" class="lg:col-span-4 space-y-4">
+      
+      <!-- Maia-3 (5M) Engine Mode & Elo Band Card -->
+      <div class="bg-white rounded-3xl border-2 border-gray-200 p-4 shadow-sm space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#58cc02] animate-pulse" id="backend-status-dot"></span>
+            <h2 class="font-black text-sm uppercase tracking-wider text-gray-500">Maia-3 (5M) Brain</h2>
+          </div>
+
+          <!-- Toggle: Local Simulation vs Live FastAPI Backend -->
+          <label class="inline-flex items-center cursor-pointer gap-2">
+            <span id="mode-label" class="text-xs font-extrabold text-[#1cb0f6]">Sim Mode</span>
+            <input type="checkbox" id="api-mode-toggle" class="sr-only peer">
+            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#58cc02] relative"></div>
+          </label>
+        </div>
+
+        <!-- Endpoint Status Pill -->
+        <div id="api-endpoint-banner" class="hidden bg-sky-50 border border-sky-200 rounded-2xl px-3 py-2 text-xs text-sky-800 flex items-center justify-between gap-2">
+          <span class="font-mono-code truncate">POST http://localhost:8000/api/move</span>
+          <span id="api-ping-badge" class="font-extrabold px-2 py-0.5 rounded-full bg-sky-200 text-sky-900 whitespace-nowrap">Live</span>
+        </div>
+
+        <!-- Elo Band Selector -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs font-extrabold text-gray-500 uppercase">Target Human Elo Band</span>
+            <span id="elo-badge" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">1400 Elo (Club)</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5" id="elo-selector">
+            <button data-elo="800" class="elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600 hover:border-[#1cb0f6]">800</button>
+            <button data-elo="1100" class="elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600 hover:border-[#1cb0f6]">1100</button>
+            <button data-elo="1400" class="elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-[#1cb0f6] bg-sky-50 text-[#1cb0f6]">1400</button>
+            <button data-elo="1800" class="elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600 hover:border-[#1cb0f6]">1800</button>
+            <button data-elo="2000" class="elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600 hover:border-[#1cb0f6] col-span-2">2000 (Expert)</button>
+            <button data-elo="2200" class="elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600 hover:border-[#1cb0f6] col-span-2">2200 (Master)</button>
+          </div>
+        </div>
+
+        <!-- Maia Human Move Probability Bars -->
+        <div class="pt-1 border-t border-gray-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-gray-500 uppercase">Maia-3 Human Move Likelihood</span>
+            <span class="text-[11px] font-bold text-gray-400" id="maia-latency">14ms</span>
+          </div>
+          <div id="maia-probs-list" class="space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- PLAY vs MAIA + MY ELO (saved locally) -->
+      <div class="bg-white rounded-3xl border-2 border-gray-200 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-black text-sm uppercase tracking-wider text-gray-500">🏟️ Play vs Maia</h2>
+          <span class="text-[11px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">vs <span id="match-elo-label">1400</span> Elo</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="mode-lessons-btn" class="btn-duo btn-green py-2 rounded-xl text-xs font-black uppercase">📚 Lessons</button>
+          <button id="mode-match-btn" class="btn-duo btn-white py-2 rounded-xl text-xs font-black uppercase border-2 border-gray-200">⚔️ Match vs Maia</button>
+        </div>
+        <div id="match-controls" class="hidden space-y-2.5">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-extrabold text-gray-500">I play:</span>
+            <button data-color="w" class="match-color-btn btn-duo btn-white flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-[#1cb0f6] bg-sky-50 text-[#1cb0f6]">♔ White</button>
+            <button data-color="b" class="match-color-btn btn-duo btn-white flex-1 py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600">♚ Black</button>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="match-new-btn" class="btn-duo btn-blue flex-1 py-2 rounded-xl text-xs font-black uppercase">🆕 New Game</button>
+            <button id="match-resign-btn" class="btn-duo btn-red flex-1 py-2 rounded-xl text-xs font-black uppercase">🏳️ Resign</button>
+          </div>
+          <p id="match-status" class="text-xs font-extrabold text-[#1cb0f6]">Pick a color, then New Game.</p>
+          <ol id="match-movelist" class="text-xs font-bold text-gray-700 space-y-0.5 max-h-36 overflow-y-auto bg-gray-50 border border-gray-200 rounded-xl p-2 list-decimal list-inside"></ol>
+        </div>
+        <div class="pt-2 border-t border-gray-100 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-gray-500 uppercase">My Estimated Elo</span>
+            <span id="my-elo-display" class="text-sm font-black px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800">—</span>
+          </div>
+          <p id="my-elo-meta" class="text-[11px] font-bold text-gray-400">Play lessons or a match, then calculate. Saved locally on this device.</p>
+          <button id="calc-elo-btn" class="btn-duo btn-purple w-full py-2.5 rounded-xl text-xs font-black uppercase">🧮 Calculate my Elo from my moves</button>
+          <div id="elo-estimate-result" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Duolingo Lesson Progression Path -->
+      <div class="bg-white rounded-3xl border-2 border-gray-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <span class="text-[11px] font-black uppercase tracking-wider text-[#58cc02]">Unit 1 • Tactical Vision</span>
+            <h2 class="font-black text-base text-gray-800">Human Patterns & Forks</h2>
+          </div>
+          <span id="unit-progress-pill" class="text-xs font-black bg-green-100 text-[#46a302] px-2.5 py-1 rounded-full">1 / 5</span>
+        </div>
+
+        <!-- Winding Node Path -->
+        <div id="lesson-path-nodes" class="flex flex-col items-center py-2 space-y-3 relative">
+          <!-- Lesson nodes rendered via JS -->
+        </div>
+      </div>
+
+      <!-- OPENING COURSE: step-by-step from principles to master level -->
+      <div class="bg-white rounded-3xl border-2 border-gray-200 p-4 shadow-sm space-y-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-[#ce82ff]">📖 Opening Course • Step by Step</span>
+          <h2 class="font-black text-base text-gray-800">From First Principles to Master</h2>
+          <p class="text-[11px] font-bold text-gray-400">Principles → Italian → Ruy Lopez → Sicilian → French/Caro/London/QG. Finish each stage to unlock the next.</p>
+        </div>
+        <button id="course-continue-btn" class="btn-duo btn-purple w-full py-2.5 rounded-xl text-xs font-black uppercase" disabled>▶ Continue Course</button>
+        <div id="opening-course-list" class="space-y-2">
+          <p class="text-xs font-bold text-gray-400">Connect the backend for the full 15-step course…</p>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CENTER/RIGHT COLUMN: MASCOT COACH + INTERACTIVE CHESSBOARD -->
+    <section class="lg:col-span-8 flex flex-col items-center space-y-4">
+      
+      <!-- Coach Mascot + Speech Bubble Card -->
+      <div class="w-full max-w-[540px] flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4">
+        
+        <!-- Animated Owl Chess Coach SVG -->
+        <div id="mascot-wrapper" class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 mascot-idle cursor-pointer" title="Click Maia Coach for encouragement!">
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+            <!-- Owl Body -->
+            <ellipse cx="60" cy="68" rx="40" ry="42" fill="#58cc02"/>
+            <ellipse cx="60" cy="74" rx="28" ry="30" fill="#89e219"/>
+            <!-- Belly Feather Chevrons -->
+            <path d="M48 68 Q53 73 58 68 M62 68 Q67 73 72 68 M53 80 Q60 86 67 80" stroke="#46a302" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <!-- Ear Tufts -->
+            <path d="M26 36 L20 18 L40 28 Z" fill="#46a302"/>
+            <path d="M94 36 L100 18 L80 28 Z" fill="#46a302"/>
+            <!-- Chess Knight Crest Hat -->
+            <path d="M48 25 C48 13, 72 13, 72 25 L68 30 L52 30 Z" fill="#1cb0f6"/>
+            <rect x="46" y="27" width="28" height="5" rx="2.5" fill="#ffc800"/>
+            <!-- Big Expressive Eyes -->
+            <circle cx="44" cy="48" r="15" fill="#ffffff" stroke="#46a302" stroke-width="2.5"/>
+            <circle cx="76" cy="48" r="15" fill="#ffffff" stroke="#46a302" stroke-width="2.5"/>
+            <!-- Pupils -->
+            <circle id="owl-pupil-left" cx="46" cy="48" r="7" fill="#2b2b2b"/>
+            <circle id="owl-pupil-right" cx="74" cy="48" r="7" fill="#2b2b2b"/>
+            <circle cx="48" cy="45" r="2.5" fill="#ffffff"/>
+            <circle cx="76" cy="45" r="2.5" fill="#ffffff"/>
+            <!-- Beak -->
+            <polygon points="54,54 66,54 60,64" fill="#ffc800" stroke="#e5a500" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Wings -->
+            <ellipse cx="21" cy="70" rx="9" ry="20" transform="rotate(12 21 70)" fill="#46a302"/>
+            <ellipse cx="99" cy="70" rx="9" ry="20" transform="rotate(-12 99 70)" fill="#46a302"/>
+            <!-- Feet -->
+            <rect x="43" y="106" width="12" height="6" rx="3" fill="#ffc800"/>
+            <rect x="65" y="106" width="12" height="6" rx="3" fill="#ffc800"/>
+          </svg>
+        </div>
+
+        <!-- Mascot Speech Bubble -->
+        <div id="coach-bubble" class="speech-bubble flex-1 p-3.5 sm:p-4 w-full">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="lesson-tag" class="text-xs font-black uppercase tracking-wider text-[#1cb0f6]">Lesson 1 • Knight Fork</span>
+            <span id="turn-pill" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700">White to Move</span>
+          </div>
+          <p id="coach-message" class="text-sm sm:text-base font-bold text-gray-800 leading-snug">
+            At <span class="text-[#1cb0f6] font-black">1400 Elo</span>, 68% of human players spot this royal Knight fork! Can you find it?
+          </p>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE CHESSBOARD WRAPPER -->
+      <div id="board-shake-wrapper" class="w-full flex flex-col items-center">
+        <div id="chessboard" class="board-container select-none">
+          <!-- 8x8 Squares Grid -->
+          <div id="squares-grid" class="grid grid-cols-8 grid-rows-8 w-full h-full"></div>
+          <!-- Animated Pieces Overlay Layer -->
+          <div id="pieces-layer" class="absolute inset-0 pointer-events-none"></div>
+        </div>
+      </div>
+
+      <!-- BOTTOM TACTILE ACTION BAR -->
+      <div class="w-full max-w-[470px] flex flex-wrap items-center justify-between gap-2.5 pt-1">
+        <button id="hint-btn" class="btn-duo btn-white px-4 py-3 rounded-2xl font-black text-sm flex items-center gap-2 flex-1 justify-center">
+          <span>💡</span>
+          <span>Maia Hint</span>
+        </button>
+
+        <button id="retry-btn" class="btn-duo btn-white px-4 py-3 rounded-2xl font-black text-sm flex items-center gap-2 justify-center">
+          <span>↺</span>
+          <span>Reset</span>
+        </button>
+
+        <button id="next-lesson-btn" class="btn-duo btn-green px-6 py-3 rounded-2xl font-black text-sm sm:text-base flex items-center gap-2 flex-1 justify-center">
+          <span id="next-btn-text">Check Move</span>
+          <span>➔</span>
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- LESSON COMPLETE CELEBRATION MODAL -->
+  <div id="celebration-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-4 border-[#58cc02] max-w-sm w-full p-6 text-center space-y-4 animate-spring shadow-2xl">
+      <div class="text-5xl">🏆</div>
+      <h3 class="text-2xl font-black text-gray-800">Puzzle Crushed!</h3>
+      <p id="modal-summary" class="text-sm font-bold text-gray-600">
+        You played like a 1400 Elo human tactician! Maia-3 rated your move as top-1 human intuition.
+      </p>
+      <div class="flex justify-center gap-3 py-1">
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-4 py-2">
+          <div class="text-[11px] font-black uppercase text-amber-600">XP Earned</div>
+          <div class="text-xl font-black text-amber-700">+20 XP</div>
+        </div>
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl px-4 py-2">
+          <div class="text-[11px] font-black uppercase text-sky-600">Human Match</div>
+          <div id="modal-match-pct" class="text-xl font-black text-sky-700">74%</div>
+        </div>
+      </div>
+      <button id="modal-continue-btn" class="btn-duo btn-green w-full py-3.5 rounded-2xl font-black text-base uppercase tracking-wide">
+        Continue Path ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- OUT OF HEARTS MODAL -->
+  <div id="hearts-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-4 border-[#ff4b4b] max-w-sm w-full p-6 text-center space-y-4 animate-spring shadow-2xl">
+      <div class="text-5xl">💔</div>
+      <h3 class="text-2xl font-black text-gray-800">Out of Hearts!</h3>
+      <p class="text-sm font-bold text-gray-600">
+        Even grandmasters blunder! Refill your hearts to keep training with Maia Coach.
+      </p>
+      <button id="refill-hearts-btn" class="btn-duo btn-red w-full py-3.5 rounded-2xl font-black text-base uppercase tracking-wide">
+        ❤️ Refill 5 Hearts (Free)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. WEB AUDIO SYNTHESIZER (Tactile Duolingo-style Sound Effects)
+     *************************************************************************/
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, gainVal = 0.15, delay = 0) {
+        if (this.muted) return;
+        try {
+          this.init();
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {
+          // Ignore audio context errors before user gesture
+        }
+      }
+
+      move() {
+        // Crisp wooden pop
+        this.playTone(320, 'triangle', 0.09, 0.18);
+        this.playTone(520, 'sine', 0.06, 0.08, 0.02);
+      }
+
+      capture() {
+        // Punchy double-thud
+        this.playTone(190, 'sawtooth', 0.11, 0.18);
+        this.playTone(440, 'triangle', 0.1, 0.14, 0.04);
+      }
+
+      success() {
+        // Duolingo-like ascending major arpeggio chime
+        this.playTone(523.25, 'sine', 0.18, 0.18, 0.00); // C5
+        this.playTone(659.25, 'sine', 0.18, 0.18, 0.08); // E5
+        this.playTone(783.99, 'sine', 0.22, 0.18, 0.16); // G5
+        this.playTone(1046.5, 'triangle', 0.38, 0.22, 0.24); // C6
+      }
+
+      wrong() {
+        // Low gentle double buzz
+        this.playTone(185, 'sawtooth', 0.16, 0.14, 0.00);
+        this.playTone(146.83, 'sawtooth', 0.24, 0.16, 0.12);
+      }
+
+      pop() {
+        this.playTone(600, 'sine', 0.06, 0.1);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /*************************************************************************
+     * 2. CRISP VECTOR CHESS PIECES (SVG Library)
+     *************************************************************************/
+    const PIECE_SVGS = {
+      wP: `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+      wR: `<svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none"/></g></svg>`,
+      wN: `<svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/><circle cx="14.5" cy="15.5" r="1.2" fill="#1e293b"/></g></svg>`,
+      wB: `<svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none"/></g></svg>`,
+      wQ: `<svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/></g></svg>`,
+      wK: `<svg viewBox="0 0 45 45"><g fill="#fff" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/></g></svg>`,
+      bP: `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#2b3445" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+      bR: `<svg viewBox="0 0 45 45"><g fill="#2b3445" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12.5 32l1.5-2.5h17l1.5 2.5h-20zM12 36v-4h21v4H12z"/><path d="M14 29.5v-13h17v13H14z"/><path d="M14 16.5L11 14h23l-3 2.5H14zM11 14V9h4v2h5V9h5v2h5V9h4v5H11z"/><path d="M12 35.5h21M13 31.5h19M14 29.5h17M14 16.5h17M11 14h23" fill="none" stroke="#cbd5e1" stroke-width="1.3"/></g></svg>`,
+      bN: `<svg viewBox="0 0 45 45"><g fill="#2b3445" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/><circle cx="14.5" cy="15.5" r="1.2" fill="#f8fafc" stroke="none"/></g></svg>`,
+      bB: `<svg viewBox="0 0 45 45"><g fill="#2b3445" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none" stroke="#cbd5e1" stroke-width="1.5"/></g></svg>`,
+      bQ: `<svg viewBox="0 0 45 45"><g fill="#2b3445" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="#cbd5e1" stroke-width="1.4"/></g></svg>`,
+      bK: `<svg viewBox="0 0 45 45"><g fill="#2b3445" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" fill="none" stroke="#cbd5e1" stroke-width="1.4"/></g></svg>`
+    };
+
+    /*************************************************************************
+     * 3. CURRICULUM LESSONS & MAIA-3 HUMAN PROBABILITY DATA
+     *************************************************************************/
+    const API_BASE = (location.port === '8000') ? '' : 'http://localhost:8000';
+    let LESSONS = [
+      {
+        id: 1,
+        title: "The Royal Knight Fork",
+        icon: "🐴",
+        fen: "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+        // Classic Italian Game Knight jump to g5 threatening f7!
+        solutionFrom: "f3",
+        solutionTo: "g5",
+        solutionSan: "Ng5",
+        prompt: "Black left the weak f7 pawn defended only by the King. Jump your Knight forward to create a classic human attacking threat!",
+        hintText: "Look at the f7 square near Black's King. Which square lets your Knight team up with your Bishop on c4?",
+        successText: "Boom! Ng5 double-attacks f7 with your Bishop and Knight—one of the highest-winrate human moves in club chess!",
+        eloProfiles: {
+          800:  [{ san: "Ng5", prob: 41 }, { san: "Nc3", prob: 32 }, { san: "O-O", prob: 18 }],
+          1100: [{ san: "Ng5", prob: 56 }, { san: "O-O", prob: 24 }, { san: "d3", prob: 12 }],
+          1400: [{ san: "Ng5", prob: 68 }, { san: "O-O", prob: 19 }, { san: "d3", prob: 9 }],
+          1800: [{ san: "Ng5", prob: 62 }, { san: "d3", prob: 23 }, { san: "O-O", prob: 11 }],
+          2000: [{ san: "d3", prob: 48 }, { san: "Ng5", prob: 39 }, { san: "O-O", prob: 10 }],
+          2200: [{ san: "d3", prob: 54 }, { san: "Ng5", prob: 33 }, { san: "c3", prob: 9 }]
+        }
+      },
+      {
+        id: 2,
+        title: "Back-Rank Checkmate",
+        icon: "🏰",
+        fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+        solutionFrom: "d1",
+        solutionTo: "d8",
+        solutionSan: "Rd8#",
+        prompt: "Black's King is trapped behind its own wall of pawns! Deliver an instant back-rank checkmate.",
+        hintText: "Slide your Rook all the way up the open d-file to the 8th rank!",
+        successText: "Checkmate! Always watch for 'luft' (breathing room) pawns—humans miss back-rank mates all the way up to 1800 Elo!",
+        eloProfiles: {
+          800:  [{ san: "Rd8#", prob: 79 }, { san: "Rd7", prob: 11 }, { san: "Kf1", prob: 6 }],
+          1100: [{ san: "Rd8#", prob: 91 }, { san: "Rd7", prob: 5 }, { san: "h3", prob: 3 }],
+          1400: [{ san: "Rd8#", prob: 96 }, { san: "Rd7", prob: 2 }, { san: "g3", prob: 1 }],
+          1800: [{ san: "Rd8#", prob: 99 }, { san: "Rd7", prob: 1 }, { san: "h4", prob: 0 }],
+          2000: [{ san: "Rd8#", prob: 99 }, { san: "Rd7", prob: 1 }, { san: "Kf1", prob: 0 }],
+          2200: [{ san: "Rd8#", prob: 99 }, { san: "Rd7", prob: 1 }, { san: "g3", prob: 0 }]
+        }
+      },
+      {
+        id: 3,
+        title: "The Deadly Pin",
+        icon: "📌",
+        fen: "r1bqk2r/pppp1ppp/2n5/4p3/1bB1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 5 5",
+        solutionFrom: "c3",
+        solutionTo: "d5",
+        solutionSan: "Nd5",
+        prompt: "Black's Bishop on b4 is eyeing your Knight, while leaving the center wide open. Leap your Knight to a dominant outpost!",
+        hintText: "Hop your c3 Knight right into the center on d5—attacking Black's Bishop on b4 at the same time!",
+        successText: "Nailed it! Nd5 centralizes with tempo on the Bishop. Maia-3 shows humans love kicking aggressive Bishops like this!",
+        eloProfiles: {
+          800:  [{ san: "O-O", prob: 45 }, { san: "Nd5", prob: 28 }, { san: "a3", prob: 19 }],
+          1100: [{ san: "Nd5", prob: 49 }, { san: "O-O", prob: 34 }, { san: "a3", prob: 12 }],
+          1400: [{ san: "Nd5", prob: 64 }, { san: "O-O", prob: 24 }, { san: "a3", prob: 8 }],
+          1800: [{ san: "Nd5", prob: 74 }, { san: "O-O", prob: 18 }, { san: "a3", prob: 5 }],
+          2000: [{ san: "Nd5", prob: 78 }, { san: "O-O", prob: 15 }, { san: "a3", prob: 4 }],
+          2200: [{ san: "Nd5", prob: 81 }, { san: "O-O", prob: 13 }, { san: "a3", prob: 4 }]
+        }
+      },
+      {
+        id: 4,
+        title: "Skewer the Queen",
+        icon: "⚡",
+        fen: "4k3/8/8/2q5/8/8/4R3/4K3 w - - 0 1",
+        solutionFrom: "e2",
+        solutionTo: "c2",
+        solutionSan: "Rc2",
+        prompt: "Black's Queen is careless on c5! Pin or skew her to win material cleanly.",
+        hintText: "Move your Rook horizontally along the 2nd rank to attack the Queen on c5!",
+        successText: "Clean tactic! Attacking the Queen along the c-file forces her away while you seize control of the board.",
+        eloProfiles: {
+          800:  [{ san: "Rc2", prob: 52 }, { san: "Kd2", prob: 24 }, { san: "Rd2", prob: 16 }],
+          1100: [{ san: "Rc2", prob: 71 }, { san: "Kd2", prob: 15 }, { san: "Re4", prob: 9 }],
+          1400: [{ san: "Rc2", prob: 84 }, { san: "Kd2", prob: 9 },  { san: "Kf1", prob: 4 }],
+          1800: [{ san: "Rc2", prob: 92 }, { san: "Kd2", prob: 5 },  { san: "Re4", prob: 2 }],
+          2000: [{ san: "Rc2", prob: 95 }, { san: "Kd2", prob: 3 },  { san: "Re4", prob: 1 }],
+          2200: [{ san: "Rc2", prob: 97 }, { san: "Kd2", prob: 2 },  { san: "Re4", prob: 1 }]
+        }
+      },
+      {
+        id: 5,
+        title: "Greek Gift Sacrifice",
+        icon: "🎁",
+        fen: "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7",
+        solutionFrom: "c1",
+        solutionTo: "g5",
+        solutionSan: "Bg5",
+        prompt: "Black has castled kingside. Pin Black's f6 Knight to the Queen to build irresistible kingside pressure!",
+        hintText: "Develop your dark-squared Bishop from c1 to g5, pinning the Knight on f6!",
+        successText: "Masterclass! Bg5 is the classic human pin that paralyzes Black's kingside defenders.",
+        eloProfiles: {
+          800:  [{ san: "Bg5", prob: 48 }, { san: "h3", prob: 27 }, { san: "Be3", prob: 16 }],
+          1100: [{ san: "Bg5", prob: 63 }, { san: "h3", prob: 19 }, { san: "Be3", prob: 12 }],
+          1400: [{ san: "Bg5", prob: 74 }, { san: "h3", prob: 14 }, { san: "Be3", prob: 8 }],
+          1800: [{ san: "Bg5", prob: 79 }, { san: "a3", prob: 11 }, { san: "Be3", prob: 7 }],
+          2000: [{ san: "Bg5", prob: 76 }, { san: "a4", prob: 13 }, { san: "Be3", prob: 8 }],
+          2200: [{ san: "Bg5", prob: 72 }, { san: "a4", prob: 16 }, { san: "h3", prob: 8 }]
+        }
+      }
+    ];
+
+    /*************************************************************************
+     * 4. APPLICATION STATE
+     *************************************************************************/
+    const state = {
+      currentLessonIdx: 0,
+      completedLessons: new Set(),
+      xp: 20,
+      maxXp: 100,
+      hearts: 5,
+      streak: 4,
+      elo: 1400,
+      liveApiMode: false,
+      game: new Chess(),
+      selectedSquare: null,
+      legalTargets: [],
+      lastMove: null,
+      hintSquares: null,
+      puzzleSolved: false,
+      // Play-vs-Maia match mode + persistent profile
+      mode: 'lesson',
+      matchColor: 'w',
+      matchOver: false,
+      profileMoves: [],
+      myElo: null,
+      matchRecord: { wins: 0, losses: 0, draws: 0 }
+    };
+
+    /*************************************************************************
+     * PERSONAL PROFILE — saved locally (localStorage) + synced to backend
+     * My Elo is estimated by /api/estimate-elo from graded moves; lessons
+     * near my Elo get a "For You" badge and the default Maia band adapts.
+     *************************************************************************/
+    const PROFILE_KEY = 'maiachessduo.profile.v1';
+    let _profileSyncTimer = null;
+
+    function loadProfileIntoState() {
+      try {
+        const raw = localStorage.getItem(PROFILE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (typeof p.xp === 'number') state.xp = p.xp;
+        if (typeof p.streak === 'number') state.streak = p.streak;
+        if (Array.isArray(p.completed)) state.completedLessons = new Set(p.completed);
+        if (Array.isArray(p.moves)) state.profileMoves = p.moves.slice(-300);
+        if (p.my_elo) state.myElo = p.my_elo;
+        if (p.matches) state.matchRecord = p.matches;
+        if (p.maia_elo) state._savedMaiaElo = p.maia_elo;
+      } catch (e) { /* corrupted storage: start fresh */ }
+    }
+
+    function saveProfile() {
+      const p = {
+        my_elo: state.myElo, xp: state.xp, streak: state.streak,
+        completed: [...state.completedLessons], moves: state.profileMoves.slice(-300),
+        matches: state.matchRecord, maia_elo: state.elo,
+        updated: new Date().toISOString()
+      };
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {}
+      const myDisp = document.getElementById('my-elo-display');
+      if (myDisp) myDisp.textContent = state.myElo ? `~${state.myElo}` : '—';
+      const meta = document.getElementById('my-elo-meta');
+      if (meta) meta.textContent = `${state.profileMoves.length} graded moves saved locally • ${state.matchRecord.wins}W–${state.matchRecord.losses}L–${state.matchRecord.draws}D vs Maia`;
+      const matchLbl = document.getElementById('match-elo-label');
+      if (matchLbl) matchLbl.textContent = state.elo;
+      // Debounced sync to backend /api/profile (best effort, local is source of truth offline)
+      if (state.liveApiMode) {
+        clearTimeout(_profileSyncTimer);
+        _profileSyncTimer = setTimeout(() => {
+          fetch(API_BASE + '/api/profile', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              my_elo: state.myElo, xp: state.xp, streak: state.streak,
+              completed_lessons: [...state.completedLessons], moves: state.profileMoves,
+              matches: state.matchRecord, maia_elo: state.elo
+            })
+          }).catch(() => {});
+        }, 900);
+      }
+    }
+
+    function recordUserMove(entry) {
+      state.profileMoves.push(entry);
+      if (state.profileMoves.length > 300) state.profileMoves = state.profileMoves.slice(-300);
+      saveProfile();
+    }
+
+    function nearestBandAtOrAbove(elo) {
+      const bands = [800, 1100, 1400, 1800, 2000, 2200];
+      return bands.find(b => b >= elo) || 2200;
+    }
+
+    function lessonTargetElo(idx) { return Math.min(2150, 900 + idx * 42); }
+
+    /*************************************************************************
+     * 5. DOM REFERENCES
+     *************************************************************************/
+    const squaresGrid = document.getElementById('squares-grid');
+    const piecesLayer = document.getElementById('pieces-layer');
+    const coachMessage = document.getElementById('coach-message');
+    const lessonTag = document.getElementById('lesson-tag');
+    const turnPill = document.getElementById('turn-pill');
+    const mascotWrapper = document.getElementById('mascot-wrapper');
+    const boardShakeWrapper = document.getElementById('board-shake-wrapper');
+    const maiaProbsList = document.getElementById('maia-probs-list');
+    const maiaLatency = document.getElementById('maia-latency');
+    const xpBarFill = document.getElementById('xp-bar-fill');
+    const xpDisplay = document.getElementById('xp-display');
+    const heartsCount = document.getElementById('hearts-count');
+    const heartIcon = document.getElementById('heart-icon');
+    const streakCount = document.getElementById('streak-count');
+    const nextLessonBtn = document.getElementById('next-lesson-btn');
+    const nextBtnText = document.getElementById('next-btn-text');
+
+    /*************************************************************************
+     * 6. CHESSBOARD RENDERING & SMOOTH PIECE ANIMATION
+     *************************************************************************/
+    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+    function squareToCoords(sq) {
+      const fileIdx = FILES.indexOf(sq[0]);
+      const rankIdx = RANKS.indexOf(sq[1]);
+      return { col: fileIdx, row: rankIdx };
+    }
+
+    function buildBoardSquares() {
+      squaresGrid.innerHTML = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sqName = FILES[c] + RANKS[r];
+          const isLight = (r + c) % 2 === 0;
+          const cell = document.createElement('div');
+          cell.dataset.square = sqName;
+          cell.className = `square-cell relative flex items-center justify-center cursor-pointer transition-colors duration-150 ${
+            isLight ? 'square-light' : 'square-dark'
+          }`;
+
+          // Rank & File Coordinate Labels
+          if (c === 0) {
+            const rankLbl = document.createElement('span');
+            rankLbl.textContent = RANKS[r];
+            rankLbl.className = `absolute top-0.5 left-1 text-[10px] font-black pointer-events-none ${
+              isLight ? 'text-[#77a854]' : 'text-[#f3f6fa]'
+            }`;
+            cell.appendChild(rankLbl);
+          }
+          if (r === 7) {
+            const fileLbl = document.createElement('span');
+            fileLbl.textContent = FILES[c];
+            fileLbl.className = `absolute bottom-0.5 right-1 text-[10px] font-black pointer-events-none ${
+              isLight ? 'text-[#77a854]' : 'text-[#f3f6fa]'
+            }`;
+            cell.appendChild(fileLbl);
+          }
+
+          cell.addEventListener('click', () => handleSquareClick(sqName));
+          // Drag-and-drop: drag from an own piece, drop on a highlighted target
+          cell.draggable = true;
+          cell.addEventListener('dragstart', (e) => {
+            const p = state.game.get(sqName);
+            if (p && p.color === state.game.turn() && !state.puzzleSolved) {
+              state.selectedSquare = sqName;
+              state.legalTargets = state.game.moves({ square: sqName, verbose: true });
+              e.dataTransfer.setData('text/plain', sqName);
+              renderPieces();
+            } else { e.preventDefault(); }
+          });
+          cell.addEventListener('dragover', (e) => { e.preventDefault(); cell.classList.add('drag-over'); });
+          cell.addEventListener('dragleave', () => cell.classList.remove('drag-over'));
+          cell.addEventListener('drop', (e) => {
+            e.preventDefault(); cell.classList.remove('drag-over');
+            if (state.selectedSquare) handleSquareClick(sqName);
+          });
+          squaresGrid.appendChild(cell);
+        }
+      }
+    }
+
+    function updateBoardHighlights() {
+      const cells = squaresGrid.querySelectorAll('.square-cell');
+      cells.forEach(cell => {
+        const sq = cell.dataset.square;
+        const { col, row } = squareToCoords(sq);
+        const isLight = (row + col) % 2 === 0;
+
+        // Reset classes
+        cell.classList.remove(
+          'square-selected',
+          'square-last-move-light',
+          'square-last-move-dark',
+          'square-hint-from',
+          'square-hint-to',
+          'square-check'
+        );
+        // Pulsing warning on the King in check
+        if (state.game.in_check && state.game.in_check()) {
+          const turn = state.game.turn();
+          state.game.board().forEach((rowArr, r) => rowArr.forEach((pc, c) => {
+            if (pc && pc.type === 'k' && pc.color === turn && FILES[c] + RANKS[r] === sq) {
+              cell.classList.add('square-check');
+            }
+          }));
+        }
+
+        // Remove old dots/rings
+        const oldMarker = cell.querySelector('.move-marker');
+        if (oldMarker) oldMarker.remove();
+
+        // Highlight selected square
+        if (state.selectedSquare === sq) {
+          cell.classList.add('square-selected');
+        }
+
+        // Highlight last move
+        if (state.lastMove && (state.lastMove.from === sq || state.lastMove.to === sq)) {
+          cell.classList.add(isLight ? 'square-last-move-light' : 'square-last-move-dark');
+        }
+
+        // Highlight hint squares
+        if (state.hintSquares) {
+          if (state.hintSquares.from === sq) cell.classList.add('square-hint-from');
+          if (state.hintSquares.to === sq) cell.classList.add('square-hint-to');
+        }
+
+        // Legal move dots/capture rings
+        const legalMove = state.legalTargets.find(m => m.to === sq);
+        if (legalMove) {
+          const marker = document.createElement('div');
+          marker.className = 'move-marker pointer-events-none flex items-center justify-center w-full h-full';
+          if (legalMove.captured) {
+            marker.innerHTML = `<div class="legal-capture"></div>`;
+          } else {
+            marker.innerHTML = `<div class="legal-dot"></div>`;
+          }
+          cell.appendChild(marker);
+        }
+      });
+    }
+
+    function renderPieces(animateMove = null) {
+      // Rebuild piece elements cleanly while preserving smooth CSS transform transitions
+      piecesLayer.innerHTML = '';
+      const board = state.game.board();
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = board[r][c];
+          if (!piece) continue;
+
+          const sq = FILES[c] + RANKS[r];
+          const key = piece.color + piece.type.toUpperCase();
+          const el = document.createElement('div');
+          el.className = 'chess-piece';
+          if (state.selectedSquare === sq) {
+            el.classList.add('selected');
+          }
+          el.innerHTML = PIECE_SVGS[key];
+
+          // If this piece just moved, start at its origin square and glide to destination
+          if (animateMove && animateMove.to === sq) {
+            const fromCoords = squareToCoords(animateMove.from);
+            el.style.transform = `translate(${fromCoords.col * 100}%, ${fromCoords.row * 100}%)`;
+            piecesLayer.appendChild(el);
+            // Force reflow then animate to target square
+            el.getBoundingClientRect();
+            requestAnimationFrame(() => {
+              el.style.transform = `translate(${c * 100}%, ${r * 100}%)`;
+            });
+          } else {
+            el.style.transform = `translate(${c * 100}%, ${r * 100}%)`;
+            piecesLayer.appendChild(el);
+          }
+        }
+      }
+      updateBoardHighlights();
+    }
+
+    /*************************************************************************
+     * 7. MAIA-3 (5M) HUMAN PROBABILITY ENGINE & LIVE FASTAPI CONNECTOR
+     *************************************************************************/
+    async function evaluatePositionWithMaia(fen) {
+      const lesson = LESSONS[state.currentLessonIdx];
+
+      if (state.liveApiMode) {
+        const t0 = performance.now();
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 2200);
+          const response = await fetch(API_BASE + '/api/move', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fen: fen, elo: state.elo }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+
+          if (!response.ok) throw new Error('Backend error');
+          const data = await response.json();
+          const elapsed = Math.round(performance.now() - t0);
+          maiaLatency.textContent = `${elapsed}ms (Live)`;
+          document.getElementById('api-ping-badge').textContent = 'Connected';
+          document.getElementById('api-ping-badge').className = 'font-extrabold px-2 py-0.5 rounded-full bg-green-200 text-green-900 whitespace-nowrap';
+
+          // Expecting { top_moves: [{ san, prob }, ...] } or fallback
+          if (data && Array.isArray(data.top_moves)) {
+            renderMaiaProbabilities(data.top_moves);
+            return;
+          }
+        } catch (err) {
+          document.getElementById('api-ping-badge').textContent = 'Offline (Fallback)';
+          document.getElementById('api-ping-badge').className = 'font-extrabold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 whitespace-nowrap';
+          maiaLatency.textContent = `Sim Fallback`;
+        }
+      } else {
+        maiaLatency.textContent = `${11 + Math.floor(Math.random() * 8)}ms (Sim)`;
+      }
+
+      // Simulated Maia-3 5M Elo-conditioned human probabilities
+      const profile = lesson.eloProfiles[state.elo] || lesson.eloProfiles[1400];
+      renderMaiaProbabilities(profile);
+    }
+
+    function renderMaiaProbabilities(moves) {
+      state._lastTopMoves = moves;
+      maiaProbsList.innerHTML = '';
+      moves.slice(0, 3).forEach((m, idx) => {
+        const isTop = idx === 0;
+        const row = document.createElement('div');
+        row.className = 'space-y-1';
+        row.innerHTML = `
+          <div class="flex justify-between text-xs font-extrabold">
+            <span class="font-mono-code ${isTop ? 'text-[#46a302]' : 'text-gray-700'}">${m.san}</span>
+            <span class="${isTop ? 'text-[#46a302]' : 'text-gray-500'}">${m.prob}% humans</span>
+          </div>
+          <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500 ${
+              isTop ? 'bg-[#58cc02]' : idx === 1 ? 'bg-[#1cb0f6]' : 'bg-gray-300'
+            }" style="width: ${Math.max(4, m.prob)}%"></div>
+          </div>
+        `;
+        maiaProbsList.appendChild(row);
+      });
+    }
+
+    /*************************************************************************
+     * 8. INTERACTIVE MOVE HANDLING & DUOLINGO FEEDBACK LOOP
+     *************************************************************************/
+    function handleSquareClick(sq) {
+      if (state.puzzleSolved || state.hearts <= 0) return;
+      if (state.mode === 'match' && (state.matchOver || state.game.turn() !== state.matchColor)) return;
+
+      const pieceOnSq = state.game.get(sq);
+
+      // Case 1: Clicking a legal destination square for the currently selected piece
+      if (state.selectedSquare) {
+        const chosenMove = state.legalTargets.find(m => m.to === sq);
+        if (chosenMove) {
+          executePlayerMove(chosenMove);
+          return;
+        }
+      }
+
+      // Case 2: Selecting own piece (White)
+      if (pieceOnSq && pieceOnSq.color === state.game.turn()) {
+        sfx.pop();
+        state.selectedSquare = sq;
+        state.legalTargets = state.game.moves({ square: sq, verbose: true });
+        renderPieces();
+        return;
+      }
+
+      // Case 3: Deselect
+      state.selectedSquare = null;
+      state.legalTargets = [];
+      renderPieces();
+    }
+
+    async function executePlayerMove(moveObj) {
+      const lesson = LESSONS[state.currentLessonIdx];
+      const fenBefore = state.game.fen();
+      const uci = moveObj.from + moveObj.to + (moveObj.promotion || '');
+      const result = state.game.move({
+        from: moveObj.from,
+        to: moveObj.to,
+        promotion: 'q'
+      });
+
+      if (!result) return;
+      if (result.captured) sfx.capture(); else sfx.move();
+
+      state.selectedSquare = null;
+      state.legalTargets = [];
+      state.hintSquares = null;
+      state.lastMove = { from: result.from, to: result.to };
+      renderPieces(result);
+
+      const matchesSolution =
+        (result.from === lesson.solutionFrom && result.to === lesson.solutionTo) ||
+        result.san === lesson.solutionSan ||
+        state.game.in_checkmate();
+
+      // Ask the live Maia-3 backend to grade the move + produce its reply
+      let backend = null;
+      if (state.liveApiMode) {
+        mascotWrapper.classList.add('mascot-thinking');
+        try {
+          const resp = await fetch(API_BASE + '/api/move', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fen: fenBefore, elo: state.elo, last_user_move: uci })
+          });
+          if (resp.ok) backend = await resp.json();
+        } catch (e) { /* offline sim fallback below */ }
+        mascotWrapper.classList.remove('mascot-thinking');
+      }
+
+      if (state.mode === 'match') {
+        await handleMatchMove(result, fenBefore, uci, backend);
+        return;
+      }
+      if (backend && backend.user_move) {
+        recordUserMove({ fen: fenBefore, uci, san: result.san,
+          prob: backend.user_move.prob, rank: backend.user_move.rank, grade: backend.grade, elo: state.elo });
+      }
+      const backendGreat = backend && (backend.grade === 'Brilliant' || backend.grade === 'Great');
+      if (matchesSolution || backendGreat) {
+        handleCorrectMove(lesson, backend, result);
+      } else {
+        handleWrongMove(result, lesson, backend);
+      }
+    }
+
+    /*************************************************************************
+     * PLAY vs MAIA — full-game match mode at the chosen Elo band
+     *************************************************************************/
+    function matchAppendMove(san, note) {
+      const ol = document.getElementById('match-movelist');
+      if (!ol) return;
+      const li = document.createElement('li');
+      li.textContent = note ? `${san}  (${note})` : san;
+      ol.appendChild(li);
+      ol.scrollTop = ol.scrollHeight;
+    }
+
+    function matchGameOver(kind) {
+      state.matchOver = true;
+      state.puzzleSolved = true;
+      const status = document.getElementById('match-status');
+      if (kind === 'win') {
+        state.matchRecord.wins++; state.xp = Math.min(state.maxXp, state.xp + 30);
+        sfx.success(); launchConfetti();
+        if (status) status.textContent = '🏆 You win! +30 XP. Record saved locally.';
+        coachMessage.innerHTML = `<span class="text-[#46a302] font-black">Checkmate — you win!</span> Maia at ${state.elo} Elo is beaten. Hit New Game for a rematch!`;
+      } else if (kind === 'loss') {
+        state.matchRecord.losses++;
+        if (status) status.textContent = '💔 Maia wins this one. Record saved locally.';
+        coachMessage.innerHTML = `<span class="text-[#ff4b4b] font-black">Checkmated by Maia.</span> Review the move list, then New Game — every loss teaches patterns!`;
+      } else {
+        state.matchRecord.draws++; state.xp = Math.min(state.maxXp, state.xp + 10);
+        if (status) status.textContent = '🤝 Draw. Record saved locally.';
+        coachMessage.innerHTML = `<span class="text-[#1cb0f6] font-black">Draw!</span> Well held against ${state.elo} Elo Maia.`;
+      }
+      saveProfile(); updateHUD();
+    }
+
+    function checkMatchEndAfterMove() {
+      if (state.game.in_checkmate()) {
+        // Side to move is mated. If it's Maia's turn, the user just won.
+        const userTurn = (state.game.turn() === state.matchColor);
+        matchGameOver(userTurn ? 'loss' : 'win');
+        return true;
+      }
+      if (state.game.in_stalemate() || state.game.in_draw() || state.game.insufficient_material()) {
+        matchGameOver('draw');
+        return true;
+      }
+      return false;
+    }
+
+    async function applyMaiaReply(backend) {
+      const rm = backend && backend.reply_move;
+      if (rm && rm.from_square && rm.to_square) {
+        const r = state.game.move({ from: rm.from_square, to: rm.to_square, promotion: (rm.uci || '')[4] || undefined });
+        if (r) {
+          state.lastMove = { from: r.from, to: r.to };
+          r.captured ? sfx.capture() : sfx.move();
+          renderPieces(r);
+          matchAppendMove(`Maia: ${r.san}`, `${rm.prob}% @${state.elo}`);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    async function handleMatchMove(result, fenBefore, uci, backend) {
+      const grade = backend ? backend.grade : null;
+      const prob = backend && backend.user_move ? backend.user_move.prob : null;
+      if (backend && backend.user_move) {
+        recordUserMove({ fen: fenBefore, uci, san: result.san,
+          prob, rank: backend.user_move.rank, grade, elo: state.elo });
+      }
+      matchAppendMove(result.san, grade ? `${grade}${prob != null ? ' ' + prob + '%' : ''}` : 'played');
+      const xpGain = backend ? (backend.xp_awarded || 0) : 0;
+      if (xpGain > 0) { state.xp = Math.min(state.maxXp, state.xp + xpGain); showXpBadge(result.to, `+${xpGain} XP`); updateHUD(); }
+      if (backend && backend.coach_comment) {
+        const color = (grade === 'Blunder' || grade === 'Inaccuracy') ? 'text-[#ff4b4b]' : 'text-[#46a302]';
+        coachMessage.innerHTML = `<span class="${color} font-black">${grade}!</span> ${backend.coach_comment}`;
+      } else {
+        coachMessage.innerHTML = `Played <span class="font-black">${result.san}</span>. ${state.liveApiMode ? '' : '(Sim mode — enable FastAPI Live for Maia replies)'}`;
+      }
+      if (checkMatchEndAfterMove()) return;
+      const status = document.getElementById('match-status');
+      if (status) status.textContent = 'Maia is thinking…';
+      mascotWrapper.classList.add('mascot-thinking');
+      let replied = false;
+      if (backend) {
+        await new Promise(r => setTimeout(r, 450));
+        replied = await applyMaiaReply(backend);
+      }
+      if (!replied) {
+        // Offline fallback: random legal reply so the game stays playable
+        await new Promise(r => setTimeout(r, 500));
+        const moves = state.game.moves({ verbose: true });
+        if (moves.length) {
+          const pick = moves[Math.floor(Math.random() * moves.length)];
+          const r = state.game.move(pick);
+          if (r) {
+            state.lastMove = { from: r.from, to: r.to };
+            r.captured ? sfx.capture() : sfx.move();
+            renderPieces(r);
+            matchAppendMove(`Maia(sim): ${r.san}`, '');
+            replied = true;
+          }
+        }
+      }
+      mascotWrapper.classList.remove('mascot-thinking');
+      if (checkMatchEndAfterMove()) return;
+      if (status) status.textContent = `Your move (${state.game.turn() === 'w' ? 'White' : 'Black'} to move) vs Maia ${state.elo}`;
+      evaluatePositionWithMaia(state.game.fen());
+    }
+
+    async function startMatch() {
+      state.game = new Chess();
+      state.selectedSquare = null;
+      state.legalTargets = [];
+      state.lastMove = null;
+      state.hintSquares = null;
+      state.puzzleSolved = false;
+      state.matchOver = false;
+      const ol = document.getElementById('match-movelist');
+      if (ol) ol.innerHTML = '';
+      lessonTag.textContent = `⚔️ Match vs Maia ${state.elo} Elo`;
+      turnPill.textContent = state.matchColor === 'w' ? 'You are White' : 'You are Black';
+      turnPill.className = 'text-xs font-black px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800';
+      coachMessage.innerHTML = state.matchColor === 'w'
+        ? `Full game vs Maia-3 at <span class="font-black">${state.elo} Elo</span> — you are <b>White</b>. Every move is graded and saved for your Elo estimate!`
+        : `Full game vs Maia-3 at <span class="font-black">${state.elo} Elo</span> — you are <b>Black</b>. Maia opens…`;
+      renderPieces();
+      evaluatePositionWithMaia(state.game.fen());
+      if (state.matchColor === 'b') {
+        mascotWrapper.classList.add('mascot-thinking');
+        let opened = false;
+        if (state.liveApiMode) {
+          try {
+            const resp = await fetch(API_BASE + '/api/move', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fen: state.game.fen(), elo: state.elo })
+            });
+            if (resp.ok) {
+              const data = await resp.json();
+              opened = await applyMaiaReply({
+                reply_move: { ...(data.chosen_move || {}), prob: (data.top_moves || [{}])[0].prob }
+              });
+            }
+          } catch (e) {}
+        }
+        if (!opened) {
+          const moves = state.game.moves({ verbose: true });
+          const pick = moves[Math.floor(Math.random() * moves.length)];
+          const r = state.game.move(pick);
+          if (r) { state.lastMove = { from: r.from, to: r.to }; renderPieces(r); matchAppendMove(`Maia(sim): ${r.san}`, ''); }
+        }
+        mascotWrapper.classList.remove('mascot-thinking');
+      }
+      const status = document.getElementById('match-status');
+      if (status) status.textContent = `Your move vs Maia ${state.elo} (you: ${state.matchColor === 'w' ? 'White ♔' : 'Black ♚'})`;
+    }
+
+    function setMode(m) {
+      state.mode = m;
+      const lb = document.getElementById('mode-lessons-btn');
+      const mb = document.getElementById('mode-match-btn');
+      const mc = document.getElementById('match-controls');
+      if (lb) lb.className = 'btn-duo py-2 rounded-xl text-xs font-black uppercase ' + (m === 'lesson' ? 'btn-green' : 'btn-white border-2 border-gray-200 text-gray-600');
+      if (mb) mb.className = 'btn-duo py-2 rounded-xl text-xs font-black uppercase ' + (m === 'match' ? 'btn-green' : 'btn-white border-2 border-gray-200 text-gray-600');
+      if (mc) mc.classList.toggle('hidden', m !== 'match');
+      if (m === 'match') { startMatch(); }
+      else { loadLesson(state.currentLessonIdx); }
+    }
+
+    async function calculateMyElo() {
+      const out = document.getElementById('elo-estimate-result');
+      const btn = document.getElementById('calc-elo-btn');
+      const samples = state.profileMoves.slice(-30).map(m => ({ fen: m.fen, uci: m.uci }));
+      if (samples.length < 3) {
+        if (out) out.innerHTML = `<p class="font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2">Play ${3 - samples.length} more graded move(s) first (lessons or a match vs Maia, with FastAPI Live on). You have ${samples.length} saved.</p>`;
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = '🧮 Maia is scoring your moves…'; }
+      try {
+        const resp = await fetch(API_BASE + '/api/estimate-elo', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ moves: samples, prior_elo: state.myElo || 1500 })
+        });
+        if (!resp.ok) throw new Error('estimate failed');
+        const d = await resp.json();
+        state.myElo = d.estimated_elo;
+        saveProfile(); updateHUD(); renderLessonPath();
+        const maxPost = Math.max(...d.bands.map(b => b.posterior), 0.01);
+        if (out) out.innerHTML =
+          `<p class="font-black text-purple-800 bg-purple-50 border border-purple-200 rounded-xl px-2.5 py-2">Your estimated Elo: <span class="text-base">${d.estimated_elo}</span> <span class="font-bold text-purple-500">(best band ${d.best_band}, ${d.confidence} confidence, ${d.moves_used} moves)</span></p>` +
+          d.bands.map(b => `
+            <div>
+              <div class="flex justify-between font-extrabold"><span>${b.elo}</span><span class="text-gray-400">${Math.round(b.posterior * 100)}%</span></div>
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden"><div class="h-full rounded-full bg-[#ce82ff]" style="width:${Math.max(3, (b.posterior / maxPost) * 100)}%"></div></div>
+            </div>`).join('') +
+          `<p class="text-[11px] font-bold text-gray-400">Saved locally. Lessons near ${d.estimated_elo} are now marked ⭐ For You, and Maia's default band adapts to challenge you.</p>`;
+      } catch (e) {
+        if (out) out.innerHTML = `<p class="font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-2.5 py-2">Could not reach the backend — turn FastAPI Live on and try again.</p>`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🧮 Calculate my Elo from my moves'; }
+      }
+    }
+
+    function showXpBadge(sq, text) {
+      const cell = document.querySelector(`[data-square="${sq}"]`);
+      if (!cell) return;
+      const b = document.createElement('div');
+      b.className = 'xp-float text-sm';
+      b.textContent = text;
+      cell.appendChild(b);
+      setTimeout(() => b.remove(), 1450);
+    }
+
+    function handleCorrectMove(lesson, backend = null, playedMove = null) {
+      state.puzzleSolved = true;
+      sfx.success();
+      launchConfetti();
+
+      // Mascot happy bounce
+      mascotWrapper.classList.remove('mascot-happy');
+      void mascotWrapper.offsetWidth;
+      mascotWrapper.classList.add('mascot-happy');
+
+      // Update Coach Speech Bubble (backend coach comment when live)
+      const backendGood = backend && (backend.grade === 'Brilliant' || backend.grade === 'Great');
+      const gradeWord = backendGood ? backend.grade : 'Brilliant';
+      coachMessage.innerHTML = `<span class="text-[#46a302] font-black">${gradeWord}!</span> ${backendGood ? backend.coach_comment : lesson.successText}`;
+      const xpGain = backendGood ? (backend.xp_awarded || 20) : 20;
+      if (playedMove) showXpBadge(playedMove.to, `+${xpGain} XP`);
+      // Animate Maia's reply move on the board when the backend provides one
+      if (backend && backend.reply_move && backend.reply_move.from_square) {
+        const rm = backend.reply_move;
+        setTimeout(() => {
+          const r = state.game.move({ from: rm.from_square, to: rm.to_square, promotion: (rm.uci || '')[4] || undefined });
+          if (r) { state.lastMove = { from: r.from, to: r.to }; r.captured ? sfx.capture() : sfx.move(); renderPieces(r); }
+        }, 550);
+      }
+      turnPill.textContent = 'Solved! ✓';
+      turnPill.className = 'text-xs font-black px-2.5 py-0.5 rounded-full bg-green-100 text-[#46a302]';
+
+      // Award XP & mark lesson complete
+      if (!state.completedLessons.has(lesson.id)) {
+        state.completedLessons.add(lesson.id);
+        state.xp = Math.min(state.maxXp, state.xp + xpGain);
+        state.streak += 1;
+        updateHUD();
+        renderLessonPath();
+      }
+
+      // Update Action Button
+      nextBtnText.textContent = state.currentLessonIdx < LESSONS.length - 1 ? 'Next Lesson' : 'Finish Unit';
+
+      // Show Celebration Modal after a brief moment to admire the board
+      const profile = lesson.eloProfiles[state.elo] || lesson.eloProfiles[1400];
+      const matchEntry = profile.find(p => p.san === lesson.solutionSan) || profile[0];
+      document.getElementById('modal-match-pct').textContent = `${matchEntry.prob}%`;
+      document.getElementById('modal-summary').textContent =
+        `You played ${lesson.solutionSan} — matching ${matchEntry.prob}% of ${state.elo} Elo human players!`;
+
+      setTimeout(() => {
+        document.getElementById('celebration-modal').classList.remove('hidden');
+        document.getElementById('celebration-modal').classList.add('flex');
+      }, 650);
+    }
+
+    function handleWrongMove(playedMove, lesson, backend = null) {
+      sfx.wrong();
+
+      // Shake chessboard
+      boardShakeWrapper.classList.remove('animate-shake');
+      void boardShakeWrapper.offsetWidth;
+      boardShakeWrapper.classList.add('animate-shake');
+
+      // Deduct 1 Heart
+      state.hearts = Math.max(0, state.hearts - 1);
+      heartIcon.classList.remove('heart-pulse');
+      void heartIcon.offsetWidth;
+      heartIcon.classList.add('heart-pulse');
+      updateHUD();
+
+      // Human-like coaching feedback (backend grade when live)
+      if (backend && backend.coach_comment) {
+        const g = backend.grade || 'Not quite';
+        coachMessage.innerHTML = `<span class="text-[#ff4b4b] font-black">${g}!</span> ${backend.coach_comment}`;
+      } else {
+        coachMessage.innerHTML = `<span class="text-[#ff4b4b] font-black">Not quite!</span> ${playedMove.san} is legal, but at <span class="font-black">${state.elo} Elo</span> humans look for a sharper forcing move. Try again!`;
+      }
+      showXpBadge(playedMove.to, backend && backend.grade === 'Inaccuracy' ? 'Inaccuracy' : 'Blunder!');
+
+      // Undo the wrong move smoothly after 600ms
+      setTimeout(() => {
+        state.game.undo();
+        state.lastMove = null;
+        renderPieces();
+
+        if (state.hearts === 0) {
+          document.getElementById('hearts-modal').classList.remove('hidden');
+          document.getElementById('hearts-modal').classList.add('flex');
+        }
+      }, 650);
+    }
+
+    /*************************************************************************
+     * 9. LESSON LOADER, HUD & PATH RENDERING
+     *************************************************************************/
+    function loadLesson(index) {
+      state.currentLessonIdx = index;
+      const lesson = LESSONS[index];
+
+      state.game = new Chess(lesson.fen);
+      state.selectedSquare = null;
+      state.legalTargets = [];
+      state.lastMove = null;
+      state.hintSquares = null;
+      state.puzzleSolved = false;
+
+      lessonTag.textContent = `Lesson ${lesson.id} • ${lesson.title}`;
+      turnPill.textContent = state.game.turn() === 'w' ? 'White to Move' : 'Black to Move';
+      turnPill.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700';
+
+      const profile = lesson.eloProfiles[state.elo] || lesson.eloProfiles[1400];
+      const topProb = profile[0].prob;
+      coachMessage.innerHTML = `At <span class="text-[#1cb0f6] font-black">${state.elo} Elo</span>, <span class="font-black">${topProb}%</span> of humans find the key idea here. ${lesson.prompt}`;
+
+      nextBtnText.textContent = 'Hint / Check';
+
+      renderPieces();
+      renderLessonPath();
+      evaluatePositionWithMaia(lesson.fen);
+    }
+
+    function updateHUD() {
+      const pct = Math.min(100, Math.round((state.xp / state.maxXp) * 100));
+      xpBarFill.style.width = `${pct}%`;
+      xpDisplay.textContent = `${state.xp} / ${state.maxXp} XP`;
+      heartsCount.textContent = state.hearts;
+      streakCount.textContent = state.streak;
+      document.getElementById('unit-progress-pill').textContent = `${state.completedLessons.size} / ${LESSONS.length}`;
+      saveProfile();
+    }
+
+    function renderLessonPath() {
+      const container = document.getElementById('lesson-path-nodes');
+      container.innerHTML = '';
+
+      // Winding horizontal offsets like Duolingo path
+      const offsets = ['translate-x-0', '-translate-x-7', 'translate-x-0', 'translate-x-7', 'translate-x-0'];
+
+      LESSONS.forEach((lesson, idx) => {
+        const isCurrent = idx === state.currentLessonIdx;
+        const isDone = state.completedLessons.has(lesson.id);
+
+        const wrapper = document.createElement('div');
+        wrapper.className = `flex flex-col items-center ${offsets[idx % offsets.length]} transition-transform`;
+
+        const btn = document.createElement('button');
+        btn.className = `btn-duo w-16 h-16 rounded-full flex items-center justify-center text-2xl font-black border-4 ${
+          isDone
+            ? 'btn-gold border-amber-300'
+            : isCurrent
+            ? 'btn-green border-lime-200 ring-4 ring-green-200'
+            : 'btn-white border-gray-200'
+        }`;
+        btn.innerHTML = isDone ? '⭐' : lesson.icon;
+        btn.title = lesson.title;
+        btn.addEventListener('click', () => {
+          sfx.pop();
+          loadLesson(idx);
+        });
+
+        const label = document.createElement('span');
+        label.className = `mt-1 text-xs font-extrabold ${
+          isCurrent ? 'text-[#46a302]' : 'text-gray-600'
+        }`;
+        const forYou = state.myElo && !isDone && Math.abs(lessonTargetElo(idx) - state.myElo) <= 350;
+        label.textContent = lesson.title + (forYou ? ' ⭐' : '');
+
+        wrapper.appendChild(btn);
+        wrapper.appendChild(label);
+        container.appendChild(wrapper);
+      });
+      renderOpeningCourse();
+    }
+
+    // Opening Course panel: grouped stages, sequential unlocking, progress
+    function renderOpeningCourse() {
+      const list = document.getElementById('opening-course-list');
+      const cont = document.getElementById('course-continue-btn');
+      if (!list) return;
+      const groups = [];
+      LESSONS.forEach((lesson, idx) => {
+        if (!lesson.unit || !lesson.unit.includes('Opening Course')) return;
+        let g = groups.find(x => x.unit === lesson.unit);
+        if (!g) { g = { unit: lesson.unit, items: [] }; groups.push(g); }
+        g.items.push({ lesson, idx });
+      });
+      if (!groups.length) {
+        list.innerHTML = '<p class="text-xs font-bold text-gray-400">Connect the backend for the full 15-step course…</p>';
+        if (cont) cont.disabled = true;
+        return;
+      }
+      let prevCompleted = true;
+      let firstIncompleteGlobal = null;
+      list.innerHTML = '';
+      groups.forEach((g, gi) => {
+        const doneCount = g.items.filter(x => state.completedLessons.has(x.lesson.id)).length;
+        const unlocked = prevCompleted;
+        const allDone = doneCount === g.items.length;
+        const targetIdx = (g.items.find(x => !state.completedLessons.has(x.lesson.id)) || g.items[0]).idx;
+        if (!allDone && unlocked && firstIncompleteGlobal === null) firstIncompleteGlobal = targetIdx;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 ${allDone ? 'border-amber-300 bg-amber-50' : unlocked ? 'border-purple-200 bg-purple-50' : 'border-gray-200 bg-gray-50 opacity-70'}`;
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-black text-gray-800 truncate">${unlocked ? (allDone ? '🏆' : '📖') : '🔒'} ${g.unit.replace('Opening Course ', '')}</div>
+            <div class="text-[10px] font-bold text-gray-400">${doneCount}/${g.items.length} steps • ${g.items.map(x => x.lesson.solutionSan).join(' ')}</div>
+          </div>
+          <button class="btn-duo ${allDone ? 'btn-gold' : unlocked ? 'btn-purple' : 'btn-white'} px-3 py-1.5 rounded-xl text-[11px] font-black uppercase shrink-0" ${unlocked ? '' : 'disabled'}>
+            ${allDone ? 'Review' : unlocked ? (doneCount ? 'Continue' : 'Start') : 'Locked'}
+          </button>`;
+        const btn = row.querySelector('button');
+        if (unlocked) btn.addEventListener('click', () => {
+          sfx.pop();
+          if (state.mode !== 'lesson') setMode('lesson');
+          loadLesson(targetIdx);
+        });
+        list.appendChild(row);
+        prevCompleted = allDone;
+      });
+      if (cont) {
+        cont.disabled = firstIncompleteGlobal === null;
+        cont.textContent = firstIncompleteGlobal === null ? '👑 Course Complete — You Are the Master!' : '▶ Continue Course';
+        cont.onclick = () => { sfx.pop(); if (state.mode !== 'lesson') setMode('lesson'); loadLesson(firstIncompleteGlobal); };
+      }
+    }
+
+    /*************************************************************************
+     * 10. CONFETTI CELEBRATION ENGINE
+     *************************************************************************/
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#58cc02', '#1cb0f6', '#ffc800', '#ff4b4b', '#ce82ff'];
+      const pieces = Array.from({ length: 85 }, () => ({
+        x: canvas.width * 0.5 + (Math.random() - 0.5) * 220,
+        y: canvas.height * 0.45,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 14 - 4,
+        size: Math.random() * 8 + 5,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        vRot: (Math.random() - 0.5) * 12
+      }));
+
+      let frames = 0;
+      function animateConfetti() {
+        frames++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.42; // gravity
+          p.rot += p.vRot;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+
+        if (frames < 95) {
+          requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(animateConfetti);
+    }
+
+    /*************************************************************************
+     * 11. EVENT LISTENERS & UI CONTROLS
+     *************************************************************************/
+    // Elo Band Selector Buttons
+    document.querySelectorAll('.elo-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.pop();
+        state.elo = parseInt(btn.dataset.elo, 10);
+
+        document.querySelectorAll('.elo-btn').forEach(b => {
+          b.className = 'elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-gray-200 text-gray-600 hover:border-[#1cb0f6]' +
+            (b.dataset.elo === '2000' || b.dataset.elo === '2200' ? ' col-span-2' : '');
+        });
+        btn.className = 'elo-btn py-1.5 rounded-xl text-xs font-black border-2 border-[#1cb0f6] bg-sky-50 text-[#1cb0f6]' +
+          (btn.dataset.elo === '2000' || btn.dataset.elo === '2200' ? ' col-span-2' : '');
+
+        const titles = {
+          800: '800 Elo (Beginner)',
+          1100: '1100 Elo (Casual)',
+          1400: '1400 Elo (Club)',
+          1800: '1800 Elo (Advanced)',
+          2000: '2000 Elo (Expert)',
+          2200: '2200 Elo (Master)'
+        };
+        document.getElementById('elo-badge').textContent = titles[state.elo];
+        saveProfile();
+        evaluatePositionWithMaia(state.game.fen());
+      });
+    });
+
+    // Play-vs-Maia + My-Elo controls
+    document.getElementById('mode-lessons-btn')?.addEventListener('click', () => { sfx.pop(); setMode('lesson'); });
+    document.getElementById('mode-match-btn')?.addEventListener('click', () => { sfx.pop(); setMode('match'); });
+    document.getElementById('match-new-btn')?.addEventListener('click', () => { sfx.pop(); startMatch(); });
+    document.getElementById('match-resign-btn')?.addEventListener('click', () => {
+      if (state.mode !== 'match' || state.matchOver) return;
+      sfx.wrong();
+      matchAppendMove('Resigned', '');
+      matchGameOver('loss');
+    });
+    document.querySelectorAll('.match-color-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.pop();
+        state.matchColor = btn.dataset.color;
+        document.querySelectorAll('.match-color-btn').forEach(b => {
+          b.className = 'match-color-btn btn-duo btn-white flex-1 py-1.5 rounded-xl text-xs font-black ' +
+            (b === btn ? 'border-2 border-[#1cb0f6] bg-sky-50 text-[#1cb0f6]' : 'border-2 border-gray-200 text-gray-600');
+        });
+        if (state.mode === 'match') startMatch();
+      });
+    });
+    document.getElementById('calc-elo-btn')?.addEventListener('click', () => { sfx.pop(); calculateMyElo(); });
+
+    // Live API vs Simulation Toggle
+    document.getElementById('api-mode-toggle').addEventListener('change', (e) => {
+      sfx.pop();
+      state.liveApiMode = e.target.checked;
+      const banner = document.getElementById('api-endpoint-banner');
+      const label = document.getElementById('mode-label');
+
+      if (state.liveApiMode) {
+        banner.classList.remove('hidden');
+        label.textContent = 'FastAPI Live';
+        label.className = 'text-xs font-extrabold text-[#46a302]';
+      } else {
+        banner.classList.add('hidden');
+        label.textContent = 'Sim Mode';
+        label.className = 'text-xs font-extrabold text-[#1cb0f6]';
+      }
+      evaluatePositionWithMaia(state.game.fen());
+    });
+
+    // Hint Button
+    document.getElementById('hint-btn').addEventListener('click', () => {
+      sfx.pop();
+      if (state.mode === 'match') {
+        const top = (state._lastTopMoves || [])[0];
+        if (top && top.uci) {
+          state.hintSquares = { from: top.uci.slice(0, 2), to: top.uci.slice(2, 4) };
+          coachMessage.innerHTML = `<span class="text-[#1cb0f6] font-black">Maia Hint:</span> ${state.elo} Elo humans prefer <b>${top.san}</b> (${top.prob}%) here.`;
+        } else {
+          coachMessage.innerHTML = `<span class="text-[#1cb0f6] font-black">Maia Hint:</span> Look for checks, captures and threats first!`;
+        }
+        updateBoardHighlights();
+        return;
+      }
+      const lesson = LESSONS[state.currentLessonIdx];
+      state.hintSquares = { from: lesson.solutionFrom, to: lesson.solutionTo };
+      coachMessage.innerHTML = `<span class="text-[#1cb0f6] font-black">Maia Hint:</span> ${lesson.hintText}`;
+      updateBoardHighlights();
+    });
+
+    // Reset Current Puzzle Button (restarts the match in match mode)
+    document.getElementById('retry-btn').addEventListener('click', () => {
+      sfx.pop();
+      if (state.mode === 'match') startMatch();
+      else loadLesson(state.currentLessonIdx);
+    });
+
+    // Next / Hint Primary CTA Button
+    nextLessonBtn.addEventListener('click', () => {
+      sfx.pop();
+      if (state.puzzleSolved) {
+        const nextIdx = (state.currentLessonIdx + 1) % LESSONS.length;
+        loadLesson(nextIdx);
+      } else {
+        document.getElementById('hint-btn').click();
+      }
+    });
+
+    // Modal Continue Button
+    document.getElementById('modal-continue-btn').addEventListener('click', () => {
+      sfx.pop();
+      document.getElementById('celebration-modal').classList.add('hidden');
+      document.getElementById('celebration-modal').classList.remove('flex');
+      const nextIdx = (state.currentLessonIdx + 1) % LESSONS.length;
+      loadLesson(nextIdx);
+    });
+
+    // Refill Hearts Button
+    document.getElementById('refill-hearts-btn').addEventListener('click', () => {
+      sfx.success();
+      state.hearts = 5;
+      updateHUD();
+      document.getElementById('hearts-modal').classList.add('hidden');
+      document.getElementById('hearts-modal').classList.remove('flex');
+      loadLesson(state.currentLessonIdx);
+    });
+
+    // Sound Mute/Unmute Toggle
+    document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+      if (!sfx.muted) sfx.pop();
+    });
+
+    // Dark/Light theme toggle — persisted locally, applied pre-paint on load
+    function syncThemeIcon() {
+      const btn = document.getElementById('theme-toggle-btn');
+      if (btn) btn.textContent = document.documentElement.classList.contains('theme-dark') ? '☀️' : '🌙';
+    }
+    document.getElementById('theme-toggle-btn')?.addEventListener('click', (e) => {
+      const dark = !document.documentElement.classList.contains('theme-dark');
+      document.documentElement.classList.toggle('theme-dark', dark);
+      try { localStorage.setItem('maiachessduo.theme', dark ? 'dark' : 'light'); } catch (err) {}
+      syncThemeIcon();
+      sfx.pop();
+    });
+    syncThemeIcon();
+
+    // Mobile Skill Path Drawer Toggle
+    document.getElementById('toggle-path-btn').addEventListener('click', () => {
+      sfx.pop();
+      const sidebar = document.getElementById('left-sidebar');
+      sidebar.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // Mascot Click Easter Egg
+    mascotWrapper.addEventListener('click', () => {
+      sfx.pop();
+      mascotWrapper.classList.remove('mascot-happy');
+      void mascotWrapper.offsetWidth;
+      mascotWrapper.classList.add('mascot-happy');
+      const quips = [
+        "Hoo-ray! Remember: knights before bishops in the opening!",
+        "Maia-3 predicts human intuition—think about natural developing moves!",
+        "Keep your streak alive! Every tactical puzzle sharpens your pattern vision."
+      ];
+      coachMessage.textContent = quips[Math.floor(Math.random() * quips.length)];
+    });
+
+    // Load all 15 backend lessons (3 units x 5) and map to the local shape.
+    // Synthesized Elo profiles are only the offline fallback; when live the
+    // probabilities panel is rendered from /api/move responses.
+    async function fetchBackendLessons() {
+      const resp = await fetch(API_BASE + '/api/lessons');
+      if (!resp.ok) throw new Error('lessons ' + resp.status);
+      const data = await resp.json();
+      const synth = (san) => {
+        const p = { 800: 48, 1100: 60, 1400: 70, 1800: 68, 2000: 60, 2200: 55 };
+        const out = {};
+        for (const elo of Object.keys(p)) out[elo] = [{ san, prob: p[elo] }];
+        return out;
+      };
+      const flat = [];
+      let n = 0;
+      (data.units || []).forEach((u) => u.puzzles.forEach((pz) => {
+        flat.push({
+          id: ++n, title: pz.title, icon: pz.icon || '♟️', fen: pz.fen,
+          solutionFrom: pz.from_square, solutionTo: pz.to_square,
+          solutionSan: pz.best_san, prompt: pz.prompt, hintText: pz.hint,
+          unit: u.title, unitId: u.id,
+          successText: pz.success_text, eloProfiles: synth(pz.best_san)
+        });
+      }));
+      if (flat.length) LESSONS = flat;
+    }
+
+    // Auto-connect to the FastAPI backend when reachable (toggle stays manual thereafter)
+    async function autoConnectBackend() {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 1800);
+        const resp = await fetch(API_BASE + '/api/health', { signal: ctrl.signal });
+        clearTimeout(t);
+        if (!resp.ok) return;
+        state.liveApiMode = true;
+        const toggle = document.getElementById('api-mode-toggle');
+        if (toggle) toggle.checked = true;
+        const label = document.getElementById('mode-label');
+        if (label) label.textContent = 'FastAPI Live';
+        const banner = document.getElementById('api-endpoint-banner');
+        if (banner) banner.classList.remove('hidden');
+        try { await fetchBackendLessons(); } catch (e) { /* keep built-in lessons */ }
+        // Merge backend-saved profile (localStorage wins if it has more moves)
+        try {
+          const pr = await (await fetch(API_BASE + '/api/profile')).json();
+          if (pr && pr.my_elo && !state.myElo) state.myElo = pr.my_elo;
+          if (pr && Array.isArray(pr.moves) && pr.moves.length > state.profileMoves.length) state.profileMoves = pr.moves;
+          if (pr && pr.matches) state.matchRecord = pr.matches;
+          saveProfile(); updateHUD();
+        } catch (e) {}
+        loadLesson(state.currentLessonIdx);
+      } catch (e) { /* offline: built-in sim lessons remain active */ }
+    }
+
+    // Initialize App on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      buildBoardSquares();
+      loadProfileIntoState();
+      updateHUD();
+      loadLesson(0);
+      // Personalized default Maia band: saved choice, else challenge band at/above my Elo
+      const wantedBand = state._savedMaiaElo || (state.myElo ? nearestBandAtOrAbove(state.myElo) : null);
+      if (wantedBand) {
+        const btn = document.querySelector(`.elo-btn[data-elo="${wantedBand}"]`);
+        if (btn) btn.click();
+      }
+      autoConnectBackend();
+    });
+  </script>
+</body>
+</html>

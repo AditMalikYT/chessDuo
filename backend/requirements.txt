@@ -1,0 +1,11 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-chess>=1.9
+numpy>=1.26
+pydantic>=2.0
+# Real Maia-3 (official CSSLab package, cloned to ../third_party/maia3):
+#   git clone https://github.com/CSSLab/maia3.git third_party/maia3
+#   .venv/bin/pip install -e third_party/maia3   # pulls torch + huggingface-hub
+# CPU-only torch (smaller/faster install): .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch
+huggingface-hub>=0.23
